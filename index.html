@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جدولي - نظام ترتيب الأولويات</title>
+    <meta name="description" content="نظام ذكي لترتيب الأولويات وإدارة الوقت بنظام النقاط - يومي، أسبوعي، شهري">
+    <meta name="theme-color" content="#f59e0b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="جدولي">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Ambient Background Orbs -->
+    <div class="ambient-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <!-- Confetti Canvas -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-content">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                        <path d="M16 2L20.5 11.5L30 13L23 20L24.5 30L16 25.5L7.5 30L9 20L2 13L11.5 11.5L16 2Z" fill="url(#starGrad)" stroke="rgba(255,255,255,0.3)" stroke-width="0.5"/>
+                        <defs><linearGradient id="starGrad" x1="2" y1="2" x2="30" y2="30"><stop offset="0%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#EF4444"/></linearGradient></defs>
+                    </svg>
+                </div>
+                <div class="logo-text">
+                    <h1>جدولي</h1>
+                    <p>نظام ترتيب الأولويات</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="header-stats">
+                    <div class="stat-badge" id="totalPointsBadge">
+                        <span class="stat-value" id="totalPointsDisplay">0</span>
+                        <span class="stat-label">نقطة إجمالية</span>
+                    </div>
+                    <div class="stat-badge streak-badge" id="streakBadge">
+                        <span class="stat-value">🔥 <span id="streakDisplay">0</span></span>
+                        <span class="stat-label">يوم متتالي</span>
+                    </div>
+                </div>
+                <div class="header-buttons">
+                    <button class="icon-btn" id="btnTheme" title="تبديل الثيم" onclick="toggleTheme()">🌙</button>
+                    <button class="icon-btn" id="btnNotification" title="تفعيل الإشعارات" onclick="requestNotificationPermission()">🔔</button>
+                    <button class="icon-btn" id="btnExport" title="تصدير البيانات" onclick="exportData()">📤</button>
+                    <button class="icon-btn" id="btnImport" title="استيراد البيانات" onclick="document.getElementById('importFile').click()">📥</button>
+                    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+                    <button class="icon-btn" id="btnPrint" title="طباعة التقرير" onclick="printReport()">🖨️</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Motivational Quote Banner -->
+    <div class="quote-banner" id="quoteBanner">
+        <span class="quote-icon">💡</span>
+        <span class="quote-text" id="quoteText"></span>
+        <button class="quote-dismiss" onclick="dismissQuote()">✕</button>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-bar-wrapper" id="searchBarWrapper">
+        <div class="search-bar-inner">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="ابحث في المهام... (Ctrl+F)" oninput="handleSearch(this.value)">
+            <div class="filter-chips">
+                <button class="filter-chip active" data-filter="all" onclick="setFilter('all', this)">الكل</button>
+                <button class="filter-chip" data-filter="pending" onclick="setFilter('pending', this)">⏳ متبقية</button>
+                <button class="filter-chip" data-filter="completed" onclick="setFilter('completed', this)">✅ مكتملة</button>
+                <button class="filter-chip" data-filter="urgent" onclick="setFilter('urgent', this)">⚡ عاجلة</button>
+                <select class="filter-select" id="categoryFilter" onchange="setCategoryFilter(this.value)">
+                    <option value="all">📂 كل الفئات</option>
+                    <option value="عمل">💼 عمل</option>
+                    <option value="دراسة">📚 دراسة</option>
+                    <option value="صحة">🏃 صحة</option>
+                    <option value="شخصي">🧘 شخصي</option>
+                    <option value="مالي">💰 مالي</option>
+                    <option value="اجتماعي">👥 اجتماعي</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+        <div class="nav-container">
+            <button class="nav-tab active" data-view="daily" id="tab-daily">
+                <span class="tab-icon">📋</span>
+                <span class="tab-text">يومي</span>
+                <span class="tab-points" id="dailyTabPoints">0 نقطة</span>
+            </button>
+            <button class="nav-tab" data-view="weekly" id="tab-weekly">
+                <span class="tab-icon">📊</span>
+                <span class="tab-text">أسبوعي</span>
+                <span class="tab-points" id="weeklyTabPoints">0 نقطة</span>
+            </button>
+            <button class="nav-tab" data-view="monthly" id="tab-monthly">
+                <span class="tab-icon">🏆</span>
+                <span class="tab-text">شهري</span>
+                <span class="tab-points" id="monthlyTabPoints">0 نقطة</span>
+            </button>
+            <button class="nav-tab" data-view="eisenhower" id="tab-eisenhower">
+                <span class="tab-icon">🧭</span>
+                <span class="tab-text">أيزنهاور</span>
+                <span class="tab-points" id="eisenTabPoints">مصفوفة</span>
+            </button>
+            <button class="nav-tab" data-view="stats" id="tab-stats">
+                <span class="tab-icon">📈</span>
+                <span class="tab-text">إحصائيات</span>
+                <span class="tab-points">سنوي</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- ========== DAILY VIEW ========== -->
+        <section class="view-section active" id="view-daily">
+            <!-- Date Navigation -->
+            <div class="date-nav glass-card">
+                <button class="date-nav-btn" id="prevDay" onclick="navigateDay(-1)">→</button>
+                <div class="date-nav-center">
+                    <span class="date-nav-label" id="dateLabel">اليوم</span>
+                    <input type="date" id="datePicker" class="date-picker-input" onchange="jumpToDate(this.value)">
+                </div>
+                <button class="date-nav-btn" id="nextDay" onclick="navigateDay(1)">←</button>
+                <button class="date-nav-today" id="todayBtn" onclick="goToToday()" style="display:none">العودة لليوم</button>
+            </div>
+
+            <!-- Daily Summary Cards -->
+            <div class="summary-row">
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">🎯</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="dailyCompleted">0</span>
+                        <span class="summary-label">مكتملة</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">⏳</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="dailyPending">0</span>
+                        <span class="summary-label">متبقية</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">⭐</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="dailyPoints">0</span>
+                        <span class="summary-label">نقطة اليوم</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon progress-ring-container">
+                        <svg class="progress-ring" width="44" height="44">
+                            <circle class="progress-ring-bg" cx="22" cy="22" r="18" />
+                            <circle class="progress-ring-fill" id="dailyProgressRing" cx="22" cy="22" r="18" />
+                        </svg>
+                        <span class="progress-ring-text" id="dailyProgressText">0%</span>
+                    </div>
+                    <div class="summary-info">
+                        <span class="summary-label">التقدم</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily Target -->
+            <div class="target-bar glass-card">
+                <div class="target-info">
+                    <span>🎯 الهدف اليومي:</span>
+                    <input type="number" id="dailyTarget" class="target-input" value="30" min="1">
+                    <span>نقطة</span>
+                </div>
+                <div class="target-progress">
+                    <div class="progress-bar"><div class="progress-fill" id="dailyTargetFill" style="width:0%"></div></div>
+                    <span class="target-percent" id="dailyTargetPercent">0%</span>
+                </div>
+            </div>
+
+            <!-- Add Task Form -->
+            <div class="add-task-section glass-card">
+                <h3>➕ إضافة مهمة جديدة <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;">(Ctrl+N)</span></h3>
+                <form id="dailyTaskForm" class="task-form">
+                    <div class="form-row">
+                        <input type="text" id="dailyTaskName" class="task-input" placeholder="اكتب المهمة هنا..." required>
+                        <select id="dailyTaskPriority" class="priority-select">
+                            <option value="5">🔴 حرج (5 نقاط)</option>
+                            <option value="3" selected>🟠 مهم (3 نقاط)</option>
+                            <option value="2">🟡 متوسط (نقطتان)</option>
+                            <option value="1">🟢 منخفض (نقطة)</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <select id="dailyTaskCategory" class="category-select">
+                            <option value="عمل">💼 عمل</option>
+                            <option value="دراسة">📚 دراسة</option>
+                            <option value="صحة">🏃 صحة</option>
+                            <option value="شخصي">🧘 شخصي</option>
+                            <option value="مالي">💰 مالي</option>
+                            <option value="اجتماعي">👥 اجتماعي</option>
+                        </select>
+                        <input type="time" id="dailyTaskTime" class="time-input">
+                        <label class="urgent-toggle" title="مهمة عاجلة">
+                            <input type="checkbox" id="dailyTaskUrgent">
+                            <span class="urgent-label">⚡ عاجل</span>
+                        </label>
+                    </div>
+                    <div class="form-row">
+                        <textarea id="dailyTaskNotes" class="task-notes-input" placeholder="ملاحظات إضافية (اختياري)..." rows="2"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <label class="recurring-toggle">
+                            <input type="checkbox" id="dailyTaskRecurring" onchange="toggleRecurringDays()">
+                            <span class="recurring-label">🔄 مهمة متكررة</span>
+                        </label>
+                        <div class="recurring-days" id="recurringDaysContainer" style="display:none">
+                            <label class="day-chip"><input type="checkbox" value="0"><span>أحد</span></label>
+                            <label class="day-chip"><input type="checkbox" value="1"><span>إثنين</span></label>
+                            <label class="day-chip"><input type="checkbox" value="2"><span>ثلاثاء</span></label>
+                            <label class="day-chip"><input type="checkbox" value="3"><span>أربعاء</span></label>
+                            <label class="day-chip"><input type="checkbox" value="4"><span>خميس</span></label>
+                            <label class="day-chip"><input type="checkbox" value="5"><span>جمعة</span></label>
+                            <label class="day-chip"><input type="checkbox" value="6"><span>سبت</span></label>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <button type="submit" class="add-btn">إضافة</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Tasks List -->
+            <div class="tasks-container" id="dailyTasksList"></div>
+        </section>
+
+        <!-- ========== WEEKLY VIEW ========== -->
+        <section class="view-section" id="view-weekly">
+            <div class="summary-row">
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">📅</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="weekLabel">--</span>
+                        <span class="summary-label">الأسبوع الحالي</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">⭐</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="weeklyTotalPoints">0</span>
+                        <span class="summary-label">نقاط الأسبوع</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">📈</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="weeklyAvgPoints">0</span>
+                        <span class="summary-label">متوسط اليوم</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">🏅</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="weeklyBestDay">--</span>
+                        <span class="summary-label">أفضل يوم</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="target-bar glass-card">
+                <div class="target-info">
+                    <span>🎯 هدف الأسبوع:</span>
+                    <input type="number" id="weeklyTarget" class="target-input" value="150" min="1">
+                    <span>نقطة</span>
+                </div>
+                <div class="target-progress">
+                    <div class="progress-bar"><div class="progress-fill weekly-fill" id="weeklyTargetFill" style="width:0%"></div></div>
+                    <span class="target-percent" id="weeklyTargetPercent">0%</span>
+                </div>
+            </div>
+
+            <div class="add-task-section glass-card">
+                <h3>🎯 إضافة هدف أسبوعي</h3>
+                <form id="weeklyGoalForm" class="task-form">
+                    <div class="form-row">
+                        <input type="text" id="weeklyGoalName" class="task-input" placeholder="اكتب الهدف الأسبوعي..." required>
+                        <select id="weeklyGoalPriority" class="priority-select">
+                            <option value="10">🔴 جوهري (10 نقاط)</option>
+                            <option value="7" selected>🟠 مهم (7 نقاط)</option>
+                            <option value="4">🟡 ثانوي (4 نقاط)</option>
+                        </select>
+                        <button type="submit" class="add-btn">إضافة</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="tasks-container" id="weeklyGoalsList"></div>
+
+            <!-- Weekly Review Button -->
+            <button class="weekly-review-btn glass-card" id="weeklyReviewBtn" onclick="openWeeklyReview()">
+                📝 المراجعة الأسبوعية
+            </button>
+
+            <div class="chart-section glass-card">
+                <h3>📊 نقاط الأيام</h3>
+                <div class="days-chart" id="daysChart"></div>
+            </div>
+        </section>
+
+        <!-- ========== MONTHLY VIEW ========== -->
+        <section class="view-section" id="view-monthly">
+            <div class="summary-row">
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">📆</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="monthLabel">--</span>
+                        <span class="summary-label">الشهر الحالي</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">⭐</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="monthlyTotalPoints">0</span>
+                        <span class="summary-label">نقاط الشهر</span>
+                    </div>
+                </div>
+                <div class="summary-card glass-card">
+                    <div class="summary-icon">✅</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="monthlyTasksDone">0</span>
+                        <span class="summary-label">مهمة مكتملة</span>
+                    </div>
+                </div>
+                <div class="summary-card rank-card glass-card">
+                    <div class="summary-icon" id="rankIcon">🥉</div>
+                    <div class="summary-info">
+                        <span class="summary-value" id="monthlyRank">مبتدئ</span>
+                        <span class="summary-label">رتبتك</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="target-bar glass-card">
+                <div class="target-info">
+                    <span>🎯 هدف الشهر:</span>
+                    <input type="number" id="monthlyTarget" class="target-input" value="600" min="1">
+                    <span>نقطة</span>
+                </div>
+                <div class="target-progress">
+                    <div class="progress-bar"><div class="progress-fill monthly-fill" id="monthlyTargetFill" style="width:0%"></div></div>
+                    <span class="target-percent" id="monthlyTargetPercent">0%</span>
+                </div>
+            </div>
+
+            <div class="chart-section glass-card">
+                <div class="monthly-goals-header">
+                    <h3>🗓️ أهداف الشهر</h3>
+                    <span class="monthly-goals-summary" id="monthlyGoalsSummary">--</span>
+                </div>
+                <div class="monthly-goals-list" id="monthlyGoalsList"></div>
+            </div>
+
+            <div class="rank-section glass-card">
+                <h3>🏆 نظام الرتب</h3>
+                <div class="rank-tiers">
+                    <div class="rank-tier" data-tier="beginner"><div class="tier-icon">🥉</div><div class="tier-info"><span class="tier-name">مبتدئ</span><span class="tier-range">0 - 99</span></div></div>
+                    <div class="rank-tier" data-tier="active"><div class="tier-icon">🥈</div><div class="tier-info"><span class="tier-name">نشيط</span><span class="tier-range">100 - 299</span></div></div>
+                    <div class="rank-tier" data-tier="focused"><div class="tier-icon">🥇</div><div class="tier-info"><span class="tier-name">مركّز</span><span class="tier-range">300 - 499</span></div></div>
+                    <div class="rank-tier" data-tier="master"><div class="tier-icon">💎</div><div class="tier-info"><span class="tier-name">متقن</span><span class="tier-range">500 - 799</span></div></div>
+                    <div class="rank-tier" data-tier="legend"><div class="tier-icon">👑</div><div class="tier-info"><span class="tier-name">أسطوري</span><span class="tier-range">800+</span></div></div>
+                </div>
+            </div>
+
+            <div class="chart-section glass-card">
+                <h3>📊 نقاط الأسابيع</h3>
+                <div class="weeks-chart" id="weeksChart"></div>
+            </div>
+
+            <div class="chart-section glass-card">
+                <h3>📂 تحليل الفئات</h3>
+                <div class="category-chart" id="categoryChart"></div>
+            </div>
+
+            <div class="chart-section glass-card">
+                <h3>📅 شبكة التزام الشهر بنمط GitHub</h3>
+                <div class="monthly-grid-container" id="monthlyGridContainer"></div>
+                <div class="monthly-grid-legend" style="display:flex; justify-content:center; gap:8px; margin-top:12px; font-size:var(--font-size-xs); color:var(--text-muted); align-items:center;">
+                    <span>أقل التزام ⬜</span>
+                    <span style="width:10px; height:10px; background:rgba(16,185,129,0.1); border-radius:2px; border:1px solid rgba(255,255,255,0.05);"></span>
+                    <span style="width:10px; height:10px; background:rgba(16,185,129,0.3); border-radius:2px; border:1px solid rgba(255,255,255,0.05);"></span>
+                    <span style="width:10px; height:10px; background:rgba(16,185,129,0.5); border-radius:2px; border:1px solid rgba(255,255,255,0.05);"></span>
+                    <span style="width:10px; height:10px; background:rgba(16,185,129,0.75); border-radius:2px; border:1px solid rgba(255,255,255,0.05);"></span>
+                    <span>أعلى التزام 🟩</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== EISENHOWER MATRIX VIEW ========== -->
+        <section class="view-section" id="view-eisenhower">
+            <div class="eisenhower-header glass-card">
+                <h2>🧭 مصفوفة أيزنهاور</h2>
+                <p>رتّب أولوياتك: ما هو مهم وعاجل أولاً</p>
+            </div>
+            <div class="eisenhower-grid">
+                <div class="eisen-quadrant q1" id="eisenQ1">
+                    <div class="quadrant-header"><span class="q-icon">🔥</span><h3>افعل الآن</h3><p>مهم + عاجل</p></div>
+                    <div class="quadrant-tasks" id="eisenQ1Tasks"></div>
+                </div>
+                <div class="eisen-quadrant q2" id="eisenQ2">
+                    <div class="quadrant-header"><span class="q-icon">📅</span><h3>خطط له</h3><p>مهم + غير عاجل</p></div>
+                    <div class="quadrant-tasks" id="eisenQ2Tasks"></div>
+                </div>
+                <div class="eisen-quadrant q3" id="eisenQ3">
+                    <div class="quadrant-header"><span class="q-icon">👥</span><h3>فوّضه</h3><p>غير مهم + عاجل</p></div>
+                    <div class="quadrant-tasks" id="eisenQ3Tasks"></div>
+                </div>
+                <div class="eisen-quadrant q4" id="eisenQ4">
+                    <div class="quadrant-header"><span class="q-icon">🗑️</span><h3>احذفه</h3><p>غير مهم + غير عاجل</p></div>
+                    <div class="quadrant-tasks" id="eisenQ4Tasks"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========== STATS VIEW ========== -->
+        <section class="view-section" id="view-stats">
+            <div class="stats-header glass-card">
+                <h2>📈 إحصائيات متقدمة</h2>
+                <p>تحليل شامل لأدائك وإنتاجيتك</p>
+            </div>
+
+            <!-- Year Heatmap -->
+            <div class="chart-section glass-card">
+                <div class="stats-section-title">
+                    <h3>🗓️ خريطة الحرارة السنوية</h3>
+                    <select id="heatmapYearSelect" class="filter-select" onchange="renderYearHeatmap()"></select>
+                </div>
+                <div class="heatmap-months-labels" id="heatmapMonthsLabels"></div>
+                <div class="year-heatmap" id="yearHeatmap"></div>
+                <div class="heatmap-legend">
+                    <span>أقل</span>
+                    <span class="legend-cell" data-intensity="0"></span>
+                    <span class="legend-cell" data-intensity="1"></span>
+                    <span class="legend-cell" data-intensity="2"></span>
+                    <span class="legend-cell" data-intensity="3"></span>
+                    <span class="legend-cell" data-intensity="4"></span>
+                    <span>أكثر</span>
+                </div>
+            </div>
+
+            <!-- Monthly Trend -->
+            <div class="chart-section glass-card">
+                <h3>📊 اتجاه النقاط الشهري (12 شهراً)</h3>
+                <div class="monthly-trend-chart" id="monthlyTrendChart"></div>
+            </div>
+
+            <!-- Stats Summary Cards -->
+            <div class="stats-summary-grid" id="statsSummaryGrid"></div>
+
+            <!-- Category Donut -->
+            <div class="chart-section glass-card">
+                <h3>🥧 توزيع المهام حسب الفئة</h3>
+                <div class="donut-wrapper">
+                    <canvas id="donutCanvas" width="220" height="220"></canvas>
+                    <div class="donut-legend" id="donutLegend"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pomodoro FAB -->
+    <button class="pomodoro-fab" id="pomodoroFab" onclick="togglePomodoro()">
+        <span class="fab-icon">🍅</span>
+        <span class="fab-timer" id="fabTimer" style="display:none">25:00</span>
+    </button>
+
+    <!-- Pomodoro Modal -->
+    <div class="modal-overlay" id="pomodoroModal">
+        <div class="modal-content pomodoro-modal glass-card">
+            <button class="modal-close" onclick="togglePomodoro()">✕</button>
+            <h2>🍅 مؤقت بومودورو</h2>
+            <p class="pomodoro-subtitle" id="pomodoroPhaseLabel">وقت التركيز</p>
+            <div class="pomodoro-timer-display" id="pomodoroDisplay">25:00</div>
+            <div class="pomodoro-progress-ring">
+                <svg width="200" height="200">
+                    <circle class="pomo-ring-bg" cx="100" cy="100" r="90"/>
+                    <circle class="pomo-ring-fill" id="pomoRing" cx="100" cy="100" r="90"/>
+                </svg>
+            </div>
+            <div class="pomodoro-controls">
+                <button class="pomo-btn pomo-start" id="pomoStartBtn" onclick="startPomodoro()">▶ ابدأ</button>
+                <button class="pomo-btn pomo-pause" id="pomoPauseBtn" onclick="pausePomodoro()" style="display:none">⏸ إيقاف مؤقت</button>
+                <button class="pomo-btn pomo-reset" onclick="resetPomodoro()">↺ إعادة</button>
+            </div>
+            <div class="pomodoro-settings">
+                <div class="pomo-mode">
+                    <button class="pomo-mode-btn active" onclick="setPomodoroMode('work', 25)" data-mode="work">🧠 تركيز 25د</button>
+                    <button class="pomo-mode-btn" onclick="setPomodoroMode('shortBreak', 5)" data-mode="shortBreak">☕ استراحة 5د</button>
+                    <button class="pomo-mode-btn" onclick="setPomodoroMode('longBreak', 15)" data-mode="longBreak">🌿 استراحة 15د</button>
+                </div>
+                <div class="pomo-sessions">
+                    <span>الجلسات المكتملة: </span>
+                    <span class="pomo-session-count" id="pomoSessionCount">0</span>
+                    <span> 🍅</span>
+                </div>
+                <div class="pomo-ambient-sounds" style="margin-top:20px; border-top:1px dashed var(--glass-border); padding-top:15px;">
+                    <span style="font-size:var(--font-size-sm); color:var(--text-secondary); display:block; margin-bottom:8px; font-weight:600;">🎧 أصوات التركيز المحيطة</span>
+                    <div class="ambient-options" style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+                        <button class="pomo-mode-btn active" id="btnSoundNone" onclick="setAmbientSound('none')">🔇 صامت</button>
+                        <button class="pomo-mode-btn" id="btnSoundOcean" onclick="setAmbientSound('ocean')">🌊 أمواج</button>
+                        <button class="pomo-mode-btn" id="btnSoundRain" onclick="setAmbientSound('rain')">🌧️ مطر</button>
+                        <button class="pomo-mode-btn" id="btnSoundLofi" onclick="setAmbientSound('lofi')">🎹 لو-فاي</button>
+                    </div>
+                    <div class="ambient-volume" id="volumeControlContainer" style="display:none; align-items:center; justify-content:center; gap:8px; margin-top:10px;">
+                        <span style="font-size:var(--font-size-xs); color:var(--text-muted);">🔊</span>
+                        <input type="range" id="ambientVolume" min="0" max="1" step="0.05" value="0.5" style="width:100px; cursor:pointer;" oninput="adjustAmbientVolume(this.value)">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Review Modal -->
+    <div class="modal-overlay" id="weeklyReviewModal">
+        <div class="modal-content review-modal glass-card">
+            <button class="modal-close" onclick="closeWeeklyReview()">✕</button>
+            <h2>📝 المراجعة الأسبوعية</h2>
+            <div class="review-stats" id="reviewStats"></div>
+            <div class="review-form">
+                <div class="review-question">
+                    <label>✅ ما الذي سار بشكل جيد هذا الأسبوع؟</label>
+                    <textarea id="reviewGood" class="review-textarea" rows="3" placeholder="اكتب هنا..."></textarea>
+                </div>
+                <div class="review-question">
+                    <label>📈 ما الذي يمكن تحسينه؟</label>
+                    <textarea id="reviewImprove" class="review-textarea" rows="3" placeholder="اكتب هنا..."></textarea>
+                </div>
+                <div class="review-question">
+                    <label>🎯 ما أهدافك للأسبوع القادم؟</label>
+                    <textarea id="reviewNextWeek" class="review-textarea" rows="3" placeholder="اكتب هنا..."></textarea>
+                </div>
+                <button class="add-btn review-save-btn" onclick="saveWeeklyReview()">💾 حفظ المراجعة</button>
+            </div>
+            <div class="past-reviews" id="pastReviews"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Undo Delete Toast -->
+    <div class="undo-toast" id="undoToast" style="display:none">
+        <span id="undoMessage">تم حذف المهمة</span>
+        <button class="undo-btn" onclick="undoDelete()">↩ تراجع</button>
+        <div class="undo-progress" id="undoProgress"></div>
+    </div>
+
+    <!-- Celebration Overlay -->
+    <div class="celebration-overlay" id="celebrationOverlay">
+        <div class="celebration-content">
+            <div class="celebration-emoji" id="celebrationEmoji">🎉</div>
+            <h2 id="celebrationTitle">أحسنت!</h2>
+            <p id="celebrationText">لقد أنجزت مهمتك!</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('[SW] Registered:', reg.scope))
+                    .catch(err => console.warn('[SW] Failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
